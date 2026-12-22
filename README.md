@@ -1,5 +1,7 @@
 # Alfred
 
+**A.L.F.R.E.D.** Adaptive Learning Framework for Reasoning, Experience and Decision Making.
+
 A personal AI assistant with memory you own. Runs on Claude or GPT.
 
 Alfred is two repos. This one is public and holds how the assistant works: its rules, its personality
