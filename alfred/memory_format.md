@@ -32,6 +32,7 @@ The ID is the date, the assistant that wrote it and a number. It never changes a
 | source | whose words, or which document or commit |
 | review | the day to check it again. Needed for an inference, 90 days out at most |
 | supersedes | the ID of the record this one replaces |
+| date | the day the record is about, if it has one. The app counts down to it |
 
 A `fact` is true now or has a settled date. A `plan` is meant to happen and could move. A `goal` is
 where they want to end up. Never state a plan or a goal as if it has happened.

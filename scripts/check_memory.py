@@ -66,7 +66,7 @@ def check(root):
                 problems.append(f"{where}: {name} is in permanent memory without approval")
             if kind == "inference" and "review" not in fields:
                 problems.append(f"{where}: {name} is an inference with no review date")
-            for field in ("created", "verified", "review"):
+            for field in ("created", "verified", "review", "date"):
                 if field in fields and not is_date(fields[field]):
                     problems.append(f"{where}: {name} has a bad {field} date")
             checked = [fields[f] for f in ("created", "verified") if is_date(fields.get(f, ""))]

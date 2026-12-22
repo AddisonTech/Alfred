@@ -3,63 +3,74 @@
 <head>
 <meta charset="utf-8">
 <title>Alfred</title>
-<meta name="claude:search" content="A personal assistant you talk to by typing or by voice, called Alfred. The top of the page is an old house bell board: ring a brass bell to ask about today, where you left off, what to work on, or to close out the day. Beside the conversation are a short list, notes waiting for a yes or no, and everything the assistant remembers. Also: AI butler, voice assistant, personal chatbot with memory.">
+<meta name="claude:search" content="A personal assistant you talk to by typing or by voice, called Alfred. Navy, with light text and a voice line that moves while the assistant listens, thinks and speaks. One press asks about today, where you left off, what to work on, or closes out the day. Beside the conversation are a short list, notes waiting for a yes or no, and everything the assistant remembers. Also: AI butler, voice assistant, personal chatbot with memory.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Franklin:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <style>
-/* One palette, day and night: a butler's pantry after dark. Oxblood board, brass, warm linen text. */
-:root{color-scheme:dark;--bg:#1b1216;--panel:#271a1f;--line:#46303a;--board:#5b1b29;--deep:#3f111c;--brass:#dcb768;--ink:#f6eee8;--soft:#c9b5b0}
+/* One palette, day and night: navy, light text, one ice blue accent. */
+:root{color-scheme:dark;--bg:#0b1830;--panel:#132544;--line:#2a4168;--mine:#1f4a86;--hi:#9fd0ff;--ink:#eef4fc;--soft:#a9bcd8}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
-h1,h2{font-family:"Libre Caslon Display",Georgia,serif;font-weight:400;margin:0;line-height:1.05}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+h1,h2{font-weight:600;margin:0;line-height:1.1;letter-spacing:-.01em}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:none;border-radius:6px;min-height:44px;padding:0 14px}
 button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-.board{background:linear-gradient(#6a2131,var(--board) 40%,var(--deep));border-bottom:3px solid #2b0a13;flex:none}
-.board>div{max-width:1240px;margin:auto;padding:14px 20px 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:20px;align-items:center}
-.board h1{font-size:clamp(34px,5vw,52px)}
-.board p{margin:4px 0 0;color:#ecd6cf;font-size:15px}
-.bells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.bells button{border:0;padding:0 2px 4px;display:grid;justify-items:center;font-size:14px;line-height:1.2;min-height:96px}
-.bells svg{width:64px;height:72px;overflow:visible}
-.bells g{transform-origin:32px 4px;transition:transform .2s}
-.bells button:hover:not(:disabled) g{transform:rotate(5deg)}
-.bells .ring g{animation:swing 1.1s ease-in-out infinite}
-@keyframes swing{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}
-@media(max-width:640px){.board>div{grid-template-columns:1fr;gap:4px;padding:10px 14px 8px}.board header{display:flex;align-items:baseline;gap:12px}.board p{margin:0;font-size:14px}.bells button{min-height:76px}.bells svg{width:46px;height:52px}}
+.top{flex:none;border-bottom:1px solid var(--line)}
+.top>div{max-width:1240px;margin:auto;padding:16px 20px;display:flex;align-items:center;gap:24px}
+.top h1{font-size:clamp(28px,4vw,38px);font-weight:700}
+.top p{margin:2px 0 0;color:var(--soft);font-size:15px}
+.wave{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:4px;height:44px;overflow:hidden}
+.wave i{flex:none;width:3px;height:40px;border-radius:2px;background:var(--hi);transform:scaleY(.08);opacity:.45;transition:transform .3s,opacity .3s}
+[data-mood=thinking] .wave i{animation:roll 1.4s ease-in-out infinite}
+[data-mood=listening] .wave i,[data-mood=speaking] .wave i{opacity:1;animation:talk .7s ease-in-out infinite alternate}
+[data-mood=listening] .wave i{background:#7fe3c4}
+@keyframes roll{0%,60%,100%{transform:scaleY(.08);opacity:.45}30%{transform:scaleY(.4);opacity:1}}
+@keyframes talk{from{transform:scaleY(.12)}to{transform:scaleY(var(--h))}}
+@media(max-width:640px){.top>div{padding:12px 16px}}
 </style>
-<div class="board"><div>
+<div class="top"><div>
   <header><h1>Alfred</h1><p id="state" role="status">Finding my notes</p></header>
-  <nav class="bells" id="bells" aria-label="Ring for"></nav>
+  <div class="wave" id="wave" aria-hidden="true"></div>
 </div></div>
 
 <style>
 .tabs{display:none;flex:none;border-bottom:1px solid var(--line)}
 .tabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--soft)}
-.tabs [aria-selected=true]{color:var(--ink);border-color:var(--brass)}
+.tabs [aria-selected=true]{color:var(--ink);border-color:var(--hi)}
 main{flex:1;min-height:0;width:100%;max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
 #talk{display:flex;flex-direction:column;min-height:0}
 #lines{flex:1;overflow-y:auto;padding:22px 20px;display:flex;flex-direction:column;gap:18px}
 #lines>*{max-width:62ch;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
-.me{align-self:flex-end;background:var(--board);padding:10px 14px;border-radius:12px 12px 2px 12px}
+.me{align-self:flex-end;background:var(--mine);padding:10px 14px;border-radius:12px 12px 2px 12px}
 .him{align-self:flex-start;font-size:17px}
-.him.big{font:400 clamp(26px,4vw,36px)/1.2 "Libre Caslon Display",Georgia,serif;margin:auto 0}
-#lines .big{margin:auto 0}
-.oops{color:#f3b9a4}
-.src{font-size:14px;color:var(--soft)}.src a{color:var(--brass);display:block}
+#lines .brief{max-width:none;white-space:normal;align-self:stretch}
+.brief h2{font-size:clamp(26px,3.6vw,36px);font-weight:700}
+.brief>p{margin:2px 0 16px;color:var(--soft)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.cards section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.cards h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--hi)}
+.cards ul{list-style:none;margin:0;padding:0}
+.cards li{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.cards b{font-weight:600;white-space:nowrap;color:var(--hi)}
+.oops{color:#ffc2b0}
+.src{font-size:14px;color:var(--soft)}.src a{color:var(--hi);display:block}
+.quick{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:8px;padding:4px 20px 0;flex:none}
+.quick button{border-radius:22px;background:var(--panel);font-size:15px;padding:0 16px}
+.quick button:hover:not(:disabled){border-color:var(--hi)}
+@media(max-width:480px){.quick{grid-template-columns:repeat(4,minmax(0,auto));justify-content:stretch;gap:6px;padding:4px 14px 0}.quick button{padding:0 4px;font-size:14px}}
 form{display:flex;gap:8px;padding:12px 20px 16px;align-items:flex-end;flex:none}
 textarea,.side input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:11px 12px;font-size:16px;resize:none;max-height:140px}
-.go{background:var(--brass);border-color:var(--brass);color:#2b1610;font-weight:600}
-#mic[aria-pressed=true]{background:var(--brass);color:#2b1610}
+.go{background:var(--hi);border-color:var(--hi);color:#08172e;font-weight:600}
+#mic[aria-pressed=true]{background:#7fe3c4;border-color:#7fe3c4;color:#08172e}
 </style>
 <div class="tabs" role="tablist" id="tabs">
   <button role="tab" data-t="talk" aria-selected="true">Talk</button>
@@ -69,6 +80,7 @@ textarea,.side input{flex:1;background:var(--panel);border:1px solid var(--line)
 <main id="main" data-tab="talk">
 <section id="talk" aria-label="Conversation">
   <div id="lines" aria-live="polite"></div>
+  <nav class="quick" id="quick" aria-label="Ask about"></nav>
   <form id="ask">
     <button type="button" id="mic" aria-pressed="false" hidden>Speak</button>
     <textarea id="say" rows="1" placeholder="Talk to Alfred" aria-label="Talk to Alfred"></textarea>
@@ -78,18 +90,17 @@ textarea,.side input{flex:1;background:var(--panel);border:1px solid var(--line)
 
 <style>
 .side{overflow-y:auto;border-left:1px solid var(--line);padding:22px 20px;display:flex;flex-direction:column;gap:30px}
-.side h2{font-size:26px;margin-bottom:10px}
+.side h2{font-size:20px;margin-bottom:10px}
 .side ul{list-style:none;margin:0;padding:0}
 .side li{padding:10px 0;border-top:1px solid var(--line)}
 .side form{padding:10px 0 0}
 .none{color:var(--soft);margin:0;font-size:15px}
 #items label{display:flex;gap:12px;align-items:flex-start;min-height:28px;cursor:pointer}
-#items input{flex:none;width:20px;height:20px;margin:2px 0;accent-color:var(--brass)}
+#items input{flex:none;width:20px;height:20px;margin:2px 0;accent-color:var(--hi)}
 #items .done{text-decoration:line-through;color:var(--soft)}
-#wait li{background:var(--board);border:0;border-radius:10px;padding:14px;margin-bottom:10px}
+#wait li{background:var(--panel);border:1px solid var(--hi);border-radius:10px;padding:14px;margin-bottom:10px}
 #wait div{display:flex;gap:8px;margin-top:10px}
 .sub{display:block;font-size:14px;color:var(--soft)}
-#wait .sub{color:#ecd6cf}
 details summary{cursor:pointer;padding:10px 0;border-top:1px solid var(--line);min-height:44px}
 details li{border:0;padding:6px 0 6px 18px;font-size:15px}
 details li button{min-height:32px;padding:0 10px;font-size:13px;margin-top:4px}
@@ -143,24 +154,34 @@ How you work:
 - Never store anything belonging to an employer or its customers, and never passwords, account numbers or ID numbers. You can still talk about work.
 - If they seem to be in danger or in crisis, drop the dryness, be kind and direct, and point them to real help.`;
 
-const BELLS=[['Today','What have we got today?'],['Left off','Where did we leave off?'],['What next','What should I work on next?'],['Close out','Close out.']];
+const QUICK=[['Today','What have we got today?'],['Left off','Where did we leave off?'],['What next','What should I work on next?'],['Close out','Close out.']];
 const S={memory:[],items:[],pending:[],declined:[],logs:[],talk:[],name:''};
-let db=null,sample=null,tts=null,mic=null,canSearch=false,busy=null,loud=keep('loud')==='1',ready=false;
+let db=null,sample=null,tts=null,mic=null,canSearch=false,busy=null,loud=keep('loud')!=='0',ready=false;
 
-$('bells').innerHTML=BELLS.map(([n],i)=>`<button type="button" data-i="${i}"><svg viewBox="0 0 64 72" aria-hidden="true"><rect x="22" y="0" width="20" height="6" rx="2" fill="#2b0a13"/><g><path d="M32 5c9 1 9 6 0 7s-9 6 0 7 9 6 0 7-4 5 0 7" fill="none" stroke="#c79d4e" stroke-width="2.4"/><circle cx="32" cy="62" r="4.5" fill="#8a6427"/><path d="M32 31c-9 0-11 7-12 15-1 7-4 10-7 13h38c-3-3-6-6-7-13-1-8-3-15-12-15z" fill="#dcb768"/><path d="M26 36c-3 3-3 9-5 16" fill="none" stroke="#f8e6b4" stroke-width="2.6" stroke-linecap="round"/><path d="M12 58h40v3H12z" fill="#b48a3d"/></g></svg>${n}</button>`).join('');
+$('quick').append(...QUICK.map(([n],i)=>{const b=el('button',n);b.type='button';b.dataset.i=i;return b}));
+$('wave').append(...Array.from({length:32},(_,i)=>{const b=el('i');b.style.cssText=`--h:${(.35+.65*Math.abs(Math.sin(i*1.7)*Math.cos(i*.6))).toFixed(2)};animation-delay:${(i*-.137%1.4).toFixed(2)}s`;return b}));
 
+const mood=m=>document.body.dataset.mood=m;
 const state=t=>$('state').textContent=t;
-const idle=()=>state(!sample&&!db?'Open me from your own Claude account':!sample?'I can keep your list, but I can\'t talk in this view':!db?'I can\'t reach my notes right now':S.pending.length?`${S.pending.length} waiting on your yes or no`:'At your service');
+const idle=()=>{mood('idle');state(!sample&&!db?'Open me from your own Claude account':!sample?'I can keep your list, but I can\'t talk in this view':!db?'I can\'t reach my notes right now':S.pending.length?`${S.pending.length} waiting on your yes or no`:'At your service')};
 
 /* ---------- drawing ---------- */
 function line(role,text){const p=el('p',text,role==='user'?'me':'him');$('lines').append(p);down();return p}
 function down(){const l=$('lines');l.scrollTop=l.scrollHeight}
-function drawTalk(){
-  if(busy)return;
-  $('lines').replaceChildren();
-  if(!S.talk.length){const h=new Date().getHours();$('lines').append(el('p',`${h<12?'Morning':h<17?'Afternoon':'Evening'}${S.name?', '+S.name:''}. Ring a bell, or just talk.`,'him big'));return}
-  for(const m of S.talk)line(m.role,m.text);
+const days=d=>{const[y,m,x]=d.split('-').map(Number),n=new Date();return Math.round((new Date(y,m-1,x)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)};
+const soon=()=>S.memory.filter(r=>r.status==='confirmed'&&/^\d{4}-\d\d-\d\d$/.test(r.date||'')&&days(r.date)>=0).sort((a,b)=>a.date.localeCompare(b.date));
+const inDays=n=>n===0?'today':n===1?'tomorrow':n+' days';
+function drawBrief(){
+  const b=el('div',null,'brief'),h=new Date().getHours(),c=el('div',null,'cards');b.id='brief';
+  b.append(el('h2',`${h<12?'Morning':h<17?'Afternoon':'Evening'}${S.name?', '+S.name:''}.`),el('p',new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})),c);
+  const card=(title,rows,none)=>{const sec=el('section'),u=el('ul');sec.append(el('h3',title),u);for(const[t,x]of rows){const li=el('li');li.append(el('span',t));if(x)li.append(el('b',x));u.append(li)}if(!rows.length)u.append(el('li',none,'none'));c.append(sec)};
+  card('Coming up',soon().slice(0,4).map(r=>[r.label||r.title,inDays(days(r.date))]),'No dates on file yet.');
+  const open=S.items.filter(i=>!i.done);
+  card('On the list',[...open.slice(0,3).map(i=>[i.title,i.when]),...(open.length>3?[[`and ${open.length-3} more`,'']]:[])],'Nothing on it.');
+  if(S.pending.length)card('Waiting on you',[[`${S.pending.length} to keep or toss`,'']],'');
+  const old=$('brief');old?old.replaceWith(b):$('lines').prepend(b);
 }
+function drawTalk(){if(busy)return;$('lines').replaceChildren();drawBrief();for(const m of S.talk)line(m.role,m.text)}
 function drawItems(){
   const live=S.items.filter(i=>!i.done||i.doneOn===day()).sort((a,b)=>(a.done-b.done)||a.at-b.at);
   $('items').replaceChildren(...live.map(i=>{
@@ -174,7 +195,7 @@ function drawWait(){
   $('waitbox').hidden=!S.pending.length;$('nwait').textContent=S.pending.length?` (${S.pending.length})`:'';
   $('wait').replaceChildren(...S.pending.map(r=>{
     const li=el('li',r.title),d=el('div'),y=el('button','Keep','go'),n=el('button','No');
-    li.append(el('span',[r.type,r.note].filter(Boolean).join('. '),'sub'));
+    li.append(el('span',[r.type,r.date,r.note].filter(Boolean).join('. '),'sub'));
     y.onclick=()=>decide(r,true,li);n.onclick=()=>decide(r,false,li);d.append(y,n);li.append(d);return li}));
 }
 function drawMemory(){
@@ -228,6 +249,9 @@ ${db?'':'YOUR NOTES ARE OUT OF REACH RIGHT NOW. Say so in one line if a question
 MEMORY
 ${good.map(rec).join('\n')||'(none)'}
 
+COMING UP
+${soon().slice(0,8).map(r=>`- ${r.label||r.title}: ${r.date}, ${inDays(days(r.date))} away`).join('\n')||'(no dates on file)'}
+
 NO LONGER TRUE, kept as history
 ${old.map(r=>'- '+r.title).join('\n')||'(none)'}
 
@@ -251,11 +275,12 @@ function tools(sources){
   const T=[
     {name:'add_item',description:'Put something on their list.',inputSchema:{type:'object',properties:{title:{type:'string'},when:{type:'string',description:'When, in plain words. Leave out if not said.'}},required:['title']},execute:async({title,when})=>({added:await addItem(String(title).slice(0,200),String(when||'').slice(0,80))})},
     {name:'finish_item',description:'Tick something off their list, by the id in square brackets.',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},execute:({id})=>finish(id)},
-    {name:'propose_memory',description:'Suggest one lasting thing to remember. It waits for their yes. Five at most.',inputSchema:{type:'object',properties:{title:{type:'string',description:'One plain sentence'},type:{type:'string',enum:['fact','preference','decision','plan','goal','lesson','inference']},note:{type:'string',description:'Detail, if needed'},group:{type:'string',description:'A heading, such as one already used in memory'}},required:['title','type']},
-      execute:async({title,type,note,group})=>{
+    {name:'propose_memory',description:'Suggest one lasting thing to remember. It waits for their yes. Five at most.',inputSchema:{type:'object',properties:{title:{type:'string',description:'One plain sentence'},type:{type:'string',enum:['fact','preference','decision','plan','goal','lesson','inference']},note:{type:'string',description:'Detail, if needed'},group:{type:'string',description:'A heading, such as one already used in memory'},date:{type:'string',description:'YYYY-MM-DD, if it is about a certain day'},label:{type:'string',description:'Two or three words for a countdown, if it has a date'}},required:['title','type']},
+      execute:async({title,type,note,group,date,label})=>{
         if(left<1)return 'That is five. Stop there.';left--;
         const r={title:String(title).slice(0,300),type,note:String(note||'').slice(0,600),group:String(group||'').slice(0,60),status:'proposed',created:day(),source:`said in the app on ${day()}`,at:Date.now()};
         if(type==='inference')r.review=later(90);
+        if(/^\d{4}-\d\d-\d\d$/.test(date||'')){r.date=date;if(label)r.label=String(label).slice(0,40)}
         const id=recordId();S.pending.push({...r,id});await save('pending/'+id,r);return 'Waiting for their yes.'}},
     {name:'write_log',description:'Only when they say close out. Saves today\'s log.',inputSchema:{type:'object',properties:{done:{type:'array',items:{type:'string'}},decided:{type:'array',items:{type:'string'}},open:{type:'array',items:{type:'string'}},next:{type:'array',items:{type:'string'}}}},
       execute:async o=>{
@@ -272,10 +297,9 @@ async function ask(text){
   text=text.trim();if(!text||busy)return;
   if(!sample){line('user',text);line('him','I can\'t talk in this view. Open me from your own Claude account.');return}
   hush();
-  if(!S.talk.length)$('lines').replaceChildren();
   const said={role:'user',text,at:Date.now()};S.talk.push(said);line('user',text);
   const p=line('him','');busy=new AbortController();$('send').textContent='Stop';
-  document.querySelectorAll('#bells button').forEach(b=>b.disabled=true);state('Thinking');
+  document.querySelectorAll('#quick button').forEach(b=>b.disabled=true);state('Thinking');mood('thinking');
   const sources=[],closing=/^close ?out\b/i.test(text);let got='';
   try{
     if(db)save('talk/'+said.at+'-a',said).catch(()=>{});
@@ -292,7 +316,7 @@ async function ask(text){
   if(sources.length){const s=el('div',null,'src');for(const x of sources.slice(0,4))if(/^https?:\/\//.test(x.url)){const a=el('a',x.title||x.url);a.href=x.url;a.target='_blank';a.rel='noopener';s.append(a)}$('lines').append(s);down()}
   if(got){const m={role:'assistant',text:got,at:Date.now()};S.talk.push(m);if(db)save('talk/'+m.at+'-b',m).catch(()=>{});if(loud&&!p.classList.contains('oops'))speak(got)}
   busy=null;$('send').textContent='Send';
-  document.querySelectorAll('#bells button').forEach(b=>{b.disabled=false;b.classList.remove('ring')});
+  document.querySelectorAll('#quick button').forEach(b=>b.disabled=false);
   idle();
 }
 
@@ -315,13 +339,13 @@ function hookMic(){
   mic.onFinal(({text})=>{heard=(heard+' '+text).trim();$('say').value=heard});
   mic.onState(({state:s})=>{
     const was=listening;listening=s==='listening';$('mic').setAttribute('aria-pressed',listening);$('mic').textContent=listening?'Done':'Speak';
-    if(listening)state('Listening');
+    if(listening){state('Listening');mood('listening')}
     else if(was){idle();const t=heard;heard='';if(t){$('say').value='';ask(t)}}
   });
 }
 
 /* ---------- wiring ---------- */
-$('bells').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;b.classList.add('ring');show('talk');ask(BELLS[b.dataset.i][1]);if(!busy)b.classList.remove('ring')};
+$('quick').onclick=e=>{const b=e.target.closest('button');if(b&&!busy)ask(QUICK[b.dataset.i][1])};
 $('ask').onsubmit=e=>{e.preventDefault();if(busy){busy.abort();return}const t=$('say').value;$('say').value='';grow();ask(t)};
 const grow=()=>{const s=$('say');s.style.height='auto';s.style.height=s.scrollHeight+2+'px'};
 $('say').oninput=grow;
@@ -343,7 +367,7 @@ $('clear').onclick=async()=>{
 drawLoud();drawTalk();drawItems();drawMemory();
 const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
 use('sample').then(async s=>{sample=s;if(s)try{canSearch=!!(await s.limits()).webSearch}catch{}if(ready)idle()});
-use('tts').then(t=>{tts=t;if(t)$('loud').hidden=$('voice').hidden=false});
+use('tts').then(t=>{tts=t;if(t){$('loud').hidden=$('voice').hidden=false;t.onState(({state:x})=>{if(!busy&&!listening)x==='speaking'?mood('speaking'):mood('idle')})}});
 use('dictation').then(d=>{mic=d;if(d){hookMic();$('mic').hidden=false}});
 use('desktop').then(async d=>{try{if(await d?.install?.state()==='available'){$('install').hidden=false;$('install').onclick=()=>d.install.request().catch(()=>{})}}catch{}});
 use('db').then(d=>{
@@ -351,9 +375,9 @@ use('db').then(d=>{
   const rows=s=>s.docs.map(x=>({...x.data(),id:x.id}));
   const timer=setTimeout(()=>{ready=true;drawMemory();idle()},10000);
   const watch=(name,draw)=>d.collection(name).onSnapshot(s=>{S[name]=rows(s);if(name==='memory'){clearTimeout(timer);ready=true}draw?.();if(ready&&!busy)idle()},()=>{ready=true;idle()});
-  watch('memory',drawMemory);watch('items',drawItems);watch('pending',drawWait);watch('declined');
+  watch('memory',()=>{drawMemory();drawBrief()});watch('items',()=>{drawItems();drawBrief()});watch('pending',()=>{drawWait();drawBrief()});watch('declined');
   watch('logs',()=>S.logs.sort((a,b)=>b.id.localeCompare(a.id)));
-  d.doc('about/you').get().then(s=>{if(s.exists)S.name=s.data().name||'';if(!S.talk.length)drawTalk()}).catch(()=>{});
+  d.doc('about/you').get().then(s=>{if(s.exists)S.name=s.data().name||'';drawBrief()}).catch(()=>{});
   d.collection('talk').orderBy('at','desc').limit(60).get().then(s=>{if(!S.talk.length&&!busy){S.talk=rows(s).reverse().map(({role,text,at})=>({role,text,at}));drawTalk()}}).catch(()=>{});
 });
 }

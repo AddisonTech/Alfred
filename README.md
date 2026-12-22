@@ -25,6 +25,12 @@ You need Git, Python 3, and Claude Code or Codex.
 
 A filled in example is in [`example/`](example). The person in it is made up.
 
+## The app
+
+`app/index.html` is Alfred as a page you can talk to, by typing or by voice. It opens with a short
+brief: what's coming up, what's on your list and what's waiting on your yes. It runs as a Claude
+artifact on your own Claude plan, so there is no API key. Its memory starts empty.
+
 ## Talking to it
 
 * "Morning, Alfred. What have we got today?"
