@@ -10,6 +10,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python scripts/check_private.py
+      - run: python scripts/check_private.py --patterns-only
       - run: python scripts/check_memory.py example
       - run: python -m unittest discover -s tests -v

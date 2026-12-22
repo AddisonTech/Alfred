@@ -5,12 +5,13 @@ Usage: python scripts/check_memory.py PATH_TO_MEMORY_REPO
 
 import re
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 TYPES = {"fact", "preference", "decision", "plan", "goal", "lesson", "inference"}
 STATUSES = {"proposed", "confirmed", "disputed", "superseded", "expired"}
 REQUIRED = ("type", "status", "created", "source")
+INFERENCE_DAYS = 90
 HEADING = re.compile(r"^### (\d{4}-\d{2}-\d{2}-[a-z]+-\d{2,}) (.+)$")
 FIELD = re.compile(r"^- (\w+): (.+)$")
 
@@ -68,6 +69,11 @@ def check(root):
             for field in ("created", "verified", "review"):
                 if field in fields and not is_date(fields[field]):
                     problems.append(f"{where}: {name} has a bad {field} date")
+            checked = [fields[f] for f in ("created", "verified") if is_date(fields.get(f, ""))]
+            if kind == "inference" and checked and is_date(fields.get("review", "")):
+                last = max(map(date.fromisoformat, checked)) + timedelta(days=INFERENCE_DAYS)
+                if date.fromisoformat(fields["review"]) > last:
+                    problems.append(f"{where}: {name} is an inference with a review date past {INFERENCE_DAYS} days")
             if "supersedes" in fields:
                 links.append((where, name, fields["supersedes"]))
     problems += [f"{w}: {n} supersedes {t}, which does not exist" for w, n, t in links if t not in seen]

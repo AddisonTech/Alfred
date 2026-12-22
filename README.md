@@ -19,8 +19,9 @@ You need Git, Python 3, and Claude Code or Codex.
 
 1. Clone this repo.
 2. Copy the contents of `template/` into a new **private** repo named Continuum, in the same parent folder.
-3. Turn on the privacy check, once per clone: `git -C Alfred config core.hooksPath .githooks`
-4. Open Claude Code or Codex in the Continuum folder and say good morning.
+3. Put your own names and places in `private_terms.txt` in Continuum. The check refuses to run without it.
+4. Turn on the privacy check, once per clone: `git -C Alfred config core.hooksPath .githooks`
+5. Open Claude Code or Codex in the Continuum folder and say good morning.
 
 A filled in example is in [`example/`](example). The person in it is made up.
 
@@ -41,9 +42,12 @@ What it can't do:
 * See a change made on github.com or through a connector. Those skip your machine. GitHub runs the check
   afterward, without your list, so by then the change is already public.
 * Read text inside a picture, or catch something private that isn't on your list.
-* Run in a clone where step 3 was skipped.
+* Run in a clone where step 4 was skipped.
 
 Read what you are about to push.
+
+Sending a change to this project and have no memory repo of your own? Run
+`git config alfred.patternsOnly true` in your clone to use the check without a list.
 
 ## Tests
 

@@ -30,7 +30,7 @@ The ID is the date, the assistant that wrote it and a number. It never changes a
 | created | the day the record was written |
 | verified | the last day the person confirmed it. Needed once it is confirmed |
 | source | whose words, or which document or commit |
-| review | the day to check it again. Needed for an inference |
+| review | the day to check it again. Needed for an inference, 90 days out at most |
 | supersedes | the ID of the record this one replaces |
 
 A `fact` is true now or has a settled date. A `plan` is meant to happen and could move. A `goal` is

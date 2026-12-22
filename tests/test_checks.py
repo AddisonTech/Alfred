@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -40,51 +41,100 @@ class PrivateCheck(unittest.TestCase):
         self.assertNotIn("ebrafish", found[0])
         self.assertFalse(check_private.problems_in("x.md", "zebrafishes", ["zebrafish"]))
 
-    def test_hook_blocks_a_real_commit(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = Path(folder) / "Alfred"
-            (repo / "scripts").mkdir(parents=True)
-            (repo / ".githooks").mkdir()
-            for name in ("scripts/check_private.py", *(f".githooks/{h}" for h in HOOKS)):
-                (repo / name).write_bytes((ROOT / name).read_bytes())
-                (repo / name).chmod(0o755)
-            memory = Path(folder) / "Continuum"
-            memory.mkdir()
-            (memory / "private_terms.txt").write_text("# names\nzebrafish\n")
+    def test_term_spellings(self):
+        for text in ("zebra_fish.md", "Zebra-Fish", "zebrafish_notes", "zebra\nfish"):
+            self.assertTrue(check_private.problems_in("x.md", text, ["zebra fish"]), text)
 
-            def git(*args):
-                return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    def test_utf16_text_is_read(self):
+        self.assertIn("zebrafish", check_private.decode("zebrafish".encode("utf-16")))
 
-            git("init")
-            for key, value in (("user.name", "t"), ("user.email", "t@example.com"), ("core.hooksPath", ".githooks")):
-                git("config", key, value)
-            git("add", ".")
-            self.assertEqual(git("commit", "-m", "clean").returncode, 0)
-            (repo / "note.md").write_text("zebrafish")
-            git("add", ".")
-            blocked = git("commit", "-m", "leak")
-            self.assertNotEqual(blocked.returncode, 0)
-            self.assertNotIn("zebrafish", blocked.stdout + blocked.stderr)
-            # Cleaning the working copy is not enough. The staged copy is what counts.
-            (repo / "note.md").write_text("clean")
-            self.assertNotEqual(git("commit", "-m", "leak").returncode, 0)
-            git("add", ".")
-            self.assertNotEqual(git("commit", "-m", "about zebrafish").returncode, 0)
-            self.assertEqual(git("commit", "-m", "fine").returncode, 0)
 
-            subprocess.run(["git", "init", "-q", "--bare", f"{folder}/remote"], check=True)
-            git("remote", "add", "origin", f"{folder}/remote")
-            self.assertEqual(git("push", "origin", "HEAD:main").returncode, 0)
-            # Skip the commit check, then delete the file. History still holds it, so the push must stop.
-            (repo / "oops.md").write_text("zebrafish")
-            git("add", ".")
-            git("commit", "--no-verify", "-m", "oops")
-            git("rm", "-q", "oops.md")
-            git("commit", "-m", "tidy")
-            for target in ("HEAD:main", "HEAD:other"):
-                pushed = git("push", "origin", target)
-                self.assertNotEqual(pushed.returncode, 0, target)
-                self.assertNotIn("zebrafish", pushed.stdout + pushed.stderr)
+class Hooks(unittest.TestCase):
+    """Real commits and pushes between throwaway repos. Zebrafish is the private word."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.repo = self.folder / "Alfred"
+        for name in ("scripts/check_private.py", *(f".githooks/{h}" for h in HOOKS)):
+            (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / name).write_bytes((ROOT / name).read_bytes())
+            (self.repo / name).chmod(0o755)
+        self.terms = self.folder / "Continuum" / "private_terms.txt"
+        self.terms.parent.mkdir()
+        self.terms.write_text("# names\nzebrafish\n")
+        self.git("init", "-b", "main")
+        for key, value in (("user.name", "t"), ("user.email", "t@example.com"), ("core.hooksPath", ".githooks")):
+            self.git("config", key, value)
+        for remote in ("public", "private"):
+            subprocess.run(["git", "init", "-q", "--bare", str(self.folder / remote)], check=True)
+            self.git("remote", "add", remote, str(self.folder / remote))
+        self.passes("commit", "-m", "clean")
+
+    def git(self, *args):
+        env = {k: v for k, v in os.environ.items() if k != "ALFRED_PRIVATE_TERMS"}
+        return subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True, env=env)
+
+    def passes(self, *args):
+        self.git("add", "-A")
+        done = self.git(*args)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def stops(self, *args):
+        self.git("add", "-A")
+        done = self.git(*args)
+        self.assertNotEqual(done.returncode, 0, args)
+        self.assertIn("STOP", done.stdout + done.stderr)
+        self.assertNotIn("zebrafish", (done.stdout + done.stderr).lower())
+
+    def write(self, name, text):
+        (self.repo / name).write_text(text)
+
+    def test_commit_reads_the_staged_copy(self):
+        self.write("note.md", "zebrafish")
+        self.git("add", "-A")
+        self.write("note.md", "clean")
+        self.assertNotEqual(self.git("commit", "-m", "leak").returncode, 0)
+        self.passes("commit", "-m", "fine")
+
+    def test_commit_message(self):
+        self.write("note.md", "clean")
+        self.stops("commit", "-m", "about zebrafish")
+
+    def test_private_filename_is_blocked_and_hidden(self):
+        self.write("Zebrafish_notes.md", "clean")
+        self.stops("commit", "-m", "note")
+
+    def test_missing_or_empty_list_stops(self):
+        self.write("note.md", "zebrafish")
+        self.terms.write_text("# nothing yet\n")
+        self.stops("commit", "-m", "note")
+        self.terms.unlink()
+        self.stops("commit", "-m", "note")
+        self.git("config", "alfred.patternsOnly", "true")
+        self.passes("commit", "-m", "note")
+
+    def test_push_reads_history_and_not_just_the_last_commit(self):
+        self.passes("push", "public", "HEAD:main")
+        self.write("oops.md", "zebrafish")
+        self.passes("commit", "--no-verify", "-m", "oops")
+        self.git("rm", "-q", "oops.md")
+        self.passes("commit", "-m", "tidy")
+        self.stops("push", "public", "HEAD:main")
+        self.stops("push", "public", "HEAD:other")
+
+    def test_push_does_not_trust_another_remote(self):
+        self.write("oops.md", "zebrafish")
+        self.passes("commit", "--no-verify", "-m", "oops")
+        self.passes("push", "--no-verify", "private", "HEAD:main")
+        self.git("fetch", "private")
+        self.stops("push", "public", "HEAD:main")
+
+    def test_push_checks_branch_names_and_tag_messages(self):
+        self.stops("push", "public", "HEAD:refs/heads/zebrafish")
+        self.git("tag", "-a", "v1", "-m", "for zebrafish")
+        self.stops("push", "public", "v1")
 
 
 class MemoryCheck(unittest.TestCase):
@@ -98,6 +148,10 @@ class MemoryCheck(unittest.TestCase):
     def test_good_record(self):
         self.assertEqual(self.run_on("memory", GOOD), (1, []))
 
+    def test_inference_inside_90_days_passes(self):
+        text = GOOD.replace("type: fact", "type: inference") + "- review: 2026-05-31\n"
+        self.assertEqual(self.run_on("memory", text), (1, []))
+
     def test_problems(self):
         cases = {
             "already used": GOOD + GOOD,
@@ -107,6 +161,7 @@ class MemoryCheck(unittest.TestCase):
             "without approval": GOOD.replace("confirmed", "proposed"),
             "no review date": GOOD.replace("type: fact", "type: inference"),
             "bad created date": GOOD.replace("created: 2026-03-02", "created: 2026-13-02"),
+            "past 90 days": GOOD.replace("type: fact", "type: inference") + "- review: 2027-03-02\n",
             "does not exist": GOOD + "- supersedes: 2020-01-01-claude-01\n",
             "no id": "### Something with no id\n",
         }

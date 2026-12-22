@@ -21,8 +21,10 @@ If the memory repo is not there, say so in one line and carry on without it. Nev
 
 ## Using memory
 
-* `confirmed` records can be stated plainly.
-* `inference` records are guesses. Say so when you use one, and ignore it once its review date has passed.
+* Type and status are separate. Type says what kind of thing it is. Status says where it stands.
+* `confirmed` records can be stated plainly, unless the type is `inference`.
+* An `inference` is a guess, even once it is confirmed. Say so when you use one, and ignore it once its
+  review date has passed. It becomes a fact only through a new record with its own evidence.
 * `disputed`, `superseded` and `expired` records are history. Do not use them as current.
 * What the person says now beats anything written down.
 * If nothing covers the question, say "I don't have that."
@@ -54,7 +56,7 @@ They answer "all good", or "all good except 3", or in their own words.
 * A fact needs the person's own words or a real document, file or commit behind it.
 * Something a model remembers, or two models agreeing, is not evidence.
 * A changed fact gets a new record that names the one it replaces. The old one is marked `superseded`.
-* An inference gets a review date no more than 90 days out.
+* An inference gets a review date no more than 90 days after it was written or last confirmed.
 
 ## Never stored
 
