@@ -45,8 +45,12 @@ class PrivateCheck(unittest.TestCase):
         for text in ("zebra_fish.md", "Zebra-Fish", "zebrafish_notes", "zebra\nfish"):
             self.assertTrue(check_private.problems_in("x.md", text, ["zebra fish"]), text)
 
-    def test_utf16_text_is_read(self):
-        self.assertIn("zebrafish", check_private.decode("zebrafish".encode("utf-16")))
+    def test_accents_typed_two_ways(self):
+        for term, text in (("Zo\u00eb", "Zoe\u0308"), ("Zoe\u0308", "ZO\u00cb"), ("Stra\u00dfe", "STRASSE"),
+                           ("zebra", "ze\u200bbra"), ("zebra", "\uff5a\uff45\uff42\uff52\uff41")):
+            found = check_private.problems_in(f"{text}.md", text, [term])
+            self.assertTrue(found, ascii(text))
+            self.assertTrue(all(p.startswith("[hidden]") for p in found), ascii(found))
 
 
 class Hooks(unittest.TestCase):
@@ -89,7 +93,7 @@ class Hooks(unittest.TestCase):
         self.assertNotIn("zebrafish", (done.stdout + done.stderr).lower())
 
     def write(self, name, text):
-        (self.repo / name).write_text(text)
+        (self.repo / name).write_bytes(text if isinstance(text, bytes) else text.encode())
 
     def test_commit_reads_the_staged_copy(self):
         self.write("note.md", "zebrafish")
@@ -131,10 +135,53 @@ class Hooks(unittest.TestCase):
         self.git("fetch", "private")
         self.stops("push", "public", "HEAD:main")
 
-    def test_push_checks_branch_names_and_tag_messages(self):
+    def test_text_in_other_encodings(self):
+        word = "about zebrafish\n"
+        for text in (word.encode("utf-16"), word.encode("utf-16-le"), word.encode("utf-16-be"), word.encode("utf-32"),
+                     b"plain start\n" + word.encode("utf-16-le"), b"plain start.\n" + word.encode("utf-16-le")):
+            self.write("note.md", text)
+            self.stops("commit", "-m", "note")
+        self.terms.write_text("Zo\u00eb\n", encoding="utf-8")
+        for kind in ("cp1252", "utf-16-le", "utf-16-be"):
+            self.write("note.md", "about Zo\u00eb\n".encode(kind))
+            self.stops("commit", "-m", "note")
+        self.git("commit", "--no-verify", "-m", "note")
+        self.stops("push", "public", "HEAD:main")
+
+    def test_unclear_list_stops(self):
+        self.write("note.md", "clean")
+        for data in ("zebrafish\n".encode("utf-16-le"), "zebrafish\n".encode("utf-16-be"), "Zo\u00eb\n".encode("cp1252")):
+            self.terms.write_bytes(data)
+            self.stops("commit", "-m", "note")
+        self.terms.write_bytes("zebrafish\n".encode("utf-16"))
+        self.passes("commit", "-m", "note")
+
+    def test_push_checks_branch_names(self):
         self.stops("push", "public", "HEAD:refs/heads/zebrafish")
-        self.git("tag", "-a", "v1", "-m", "for zebrafish")
-        self.stops("push", "public", "v1")
+
+    def test_push_checks_every_tag_in_a_chain(self):
+        self.git("tag", "-a", "inner", "-m", "for zebrafish")
+        self.git("tag", "-a", "outer", "inner", "-m", "clean")
+        self.stops("push", "public", "outer")
+        self.git("tag", "-a", "zebrafish", "-m", "clean")
+        self.git("update-ref", "refs/tags/renamed", "refs/tags/zebrafish")
+        self.stops("push", "public", "renamed")
+        self.git("tag", "-a", "v1", "-m", "clean")
+        self.passes("push", "public", "v1")
+
+    def test_push_reads_a_tag_copied_into_a_merge(self):
+        commit = self.git("cat-file", "commit", "HEAD").stdout
+        header, _, message = commit.partition("\n\n")
+        tag = "mergetag object " + "0" * 40 + "\n type commit\n tag v1\n tagger t <t@example.com> 0 +0000\n \n for zebrafish"
+        raw = self.folder / "raw"
+        raw.write_bytes(f"{header}\n{tag}\n\n{message}".encode())
+        made = self.git("hash-object", "-t", "commit", "-w", "--literally", str(raw)).stdout.strip()
+        self.stops("push", "public", f"{made}:refs/heads/main")
+
+    def test_push_stops_on_a_tag_that_points_at_a_file(self):
+        self.write("oops.md", "zebrafish")
+        self.git("tag", "file", self.git("hash-object", "-w", "oops.md").stdout.strip())
+        self.stops("push", "public", "file")
 
 
 class MemoryCheck(unittest.TestCase):

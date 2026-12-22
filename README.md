@@ -41,7 +41,9 @@ What it can't do:
 
 * See a change made on github.com or through a connector. Those skip your machine. GitHub runs the check
   afterward, without your list, so by then the change is already public.
-* Read text inside a picture, or catch something private that isn't on your list.
+* Read text inside a picture or a zip, or catch something private that isn't on your list.
+* Check the author name and email on your commits. Git publishes those every time.
+* Stop someone who is trying to get around it. It is there for accidents.
 * Run in a clone where step 4 was skipped.
 
 Read what you are about to push.

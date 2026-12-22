@@ -26,8 +26,10 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
+BOMS = (b"\xff\xfe", b"\xfe\xff")
 PRIVATE_FOLDERS = ("memory", "daily", "pending", "agents")
 PATTERNS = {
     "email address": re.compile(r"[\w.+-]+@(?!example\.(?:com|org)\b)[\w-]+\.[\w.-]+"),
@@ -48,37 +50,71 @@ def private_terms(root):
     else:
         places = sorted({p.resolve() for name in ("Continuum", "continuum")
                          for p in (root.parent / name).glob("private_terms*.txt")})
-    lines = [line.strip() for p in places for line in decode(p.read_bytes()).splitlines()]
+    lines = [line.strip() for p in places for line in read_list(p).splitlines()]
     return [line for line in lines if line and not line.startswith("#")]
 
 
-def decode(data):
-    # PowerShell can save text as UTF-16, which would hide every word from a UTF-8 search.
-    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        return data.decode("utf-16", errors="replace")
-    return data.decode("utf-8-sig", errors="replace")
+def read_list(place):
+    """The list has to be read exactly right, so anything unclear is a stop and not a guess."""
+    data = place.read_bytes()
+    try:
+        text = data.decode("utf-16" if data[:2] in BOMS else "utf-8-sig")
+    except UnicodeDecodeError:
+        text = "\0"
+    if "\0" in text:
+        raise SystemExit("STOP. The private list is not plain UTF-8 text. Save it again as UTF-8.")
+    return text
+
+
+def readings(data):
+    """Every way these bytes could reasonably be read as text. All of them get checked."""
+    ways = [data.decode("utf-8", errors="replace")]
+    if "\ufffd" in ways[0]:
+        ways.append(data.decode("cp1252", errors="replace"))
+    if b"\0" in data or data[:2] in BOMS:
+        # UTF-16 with no marker, or tacked onto the end of a file that started as something else.
+        ways.append(ways[0].replace("\0", ""))
+        ways += [data[start:].decode(kind, errors="replace") for kind in ("utf-16-le", "utf-16-be") for start in (0, 1)]
+    return ways
+
+
+def plain(text):
+    """The same letters come out the same, however they were typed: accents, wide forms, invisible marks."""
+    if text.isascii():
+        return text
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if unicodedata.category(c) not in ("Mn", "Cf"))
 
 
 def term_pattern(term):
     # Matches across spaces, underscores, dashes and line breaks, but not inside a longer word.
-    words = r"[\W_]*".join(re.escape(word) for word in term.split())
+    words = r"[\W_]*".join(re.escape(word) for word in plain(term).casefold().split())
     return re.compile(rf"(?<![^\W_]){words}(?![^\W_])", re.IGNORECASE)
 
 
-def problems_in(path, text, terms=(), is_name=False):
-    shown = path
+def hide(name, terms):
+    shown = plain(name)
     for pattern in [*PATTERNS.values(), *map(term_pattern, terms)]:
         shown = pattern.sub("[hidden]", shown)
+    # A few letters change length when lowercased. If a term still shows that way, hide the lot.
+    return "[hidden]" if any(term_pattern(t).search(shown.casefold()) for t in terms) else shown
+
+
+def problems_in(path, text, terms=(), is_name=False):
+    shown, text = hide(path, terms), plain(text)
     found = []
     if path.split("/")[0].lower() in PRIVATE_FOLDERS:
         found.append(f"{shown}: this folder belongs in the private memory repo")
-    checks = [(f"looks like a {label}", pattern) for label, pattern in PATTERNS.items()]
-    checks += [("matches a term on the private list", term_pattern(term)) for term in terms]
-    for label, pattern in checks:
-        for hit in pattern.finditer(text):
-            where = "in the name itself" if is_name else text.count("\n", 0, hit.start()) + 1
+    checks = [(f"looks like a {label}", pattern, text) for label, pattern in PATTERNS.items()]
+    checks += [("matches a term on the private list", term_pattern(term), text.casefold()) for term in terms]
+    for label, pattern, body in checks:
+        for hit in pattern.finditer(body):
+            where = "in the name itself" if is_name else body.count("\n", 0, hit.start()) + 1
             found.append(f"{shown}:{where}: {label}")
     return list(dict.fromkeys(found))
+
+
+def problems_in_bytes(label, data, terms):
+    return list(dict.fromkeys(p for text in readings(data) for p in problems_in(label, text, terms)))
 
 
 def git(root, *args):
@@ -86,12 +122,37 @@ def git(root, *args):
 
 
 def blob_problems(root, ref, path, terms):
-    text = decode(git(root, "show", f"{ref}:{path}"))
-    return list(dict.fromkeys(problems_in(path, text, terms) + problems_in(path, path, terms, is_name=True)))
+    found = problems_in_bytes(path, git(root, "show", f"{ref}:{path}"), terms)
+    return list(dict.fromkeys(found + problems_in(path, path, terms, is_name=True)))
 
 
 def has_object(root, name):
     return subprocess.run(["git", "-C", str(root), "cat-file", "-e", name], capture_output=True).returncode == 0
+
+
+def kind_of(root, name):
+    return git(root, "cat-file", "-t", name).decode().strip()
+
+
+def tag_problems(root, name, terms):
+    """A tag can point at another tag, and each one stores its own name and message."""
+    found = []
+    while kind_of(root, name) == "tag":
+        header, _, message = git(root, "cat-file", "tag", name).partition(b"\n\n")
+        fields = dict(line.partition(b" ")[::2] for line in header.split(b"\n"))
+        for text in readings(fields[b"tag"]):
+            found += problems_in("stored tag name", text, terms, is_name=True)
+        found += problems_in_bytes("tag message", message, terms)
+        name = fields[b"object"].decode()
+    return name, found
+
+
+def commit_message_problems(root, commit, terms):
+    header, _, message = git(root, "cat-file", "commit", commit).partition(b"\n\n")
+    # Merging a signed tag copies that tag into the commit header, message and all.
+    copied = b"\n".join(re.findall(rb"^mergetag .*(?:\n .*)*", header, re.MULTILINE))
+    copied = re.sub(rb"^ tagger .*$", b"", copied, flags=re.MULTILINE)
+    return problems_in_bytes("commit message", message, terms) + problems_in_bytes("merged tag", copied, terms)
 
 
 def push_problems(root, updates, terms):
@@ -100,13 +161,16 @@ def push_problems(root, updates, terms):
         if not local.strip("0"):
             continue  # a deleted branch sends nothing
         found += problems_in("branch or tag name", remote_ref, terms, is_name=True)
-        if git(root, "cat-file", "-t", local).strip() == b"tag":
-            found += problems_in("tag message", decode(git(root, "cat-file", "tag", local)).partition("\n\n")[2], terms)
+        target, hits = tag_problems(root, local, terms)
+        found += hits
+        if kind_of(root, target) != "commit":
+            found.append("branch or tag: points at a bare file or folder, which this check does not follow")
+            continue
         # Only what this destination already has on this branch can be skipped. What some other
         # remote has says nothing about what this one is about to receive.
         known = [f"^{remote}"] if remote.strip("0") and has_object(root, remote) else []
-        for commit in git(root, "rev-list", local, *known).decode().split():
-            hits = problems_in("commit message", decode(git(root, "log", "-1", "--format=%B", commit)), terms)
+        for commit in git(root, "rev-list", target, *known).decode().split():
+            hits = commit_message_problems(root, commit, terms)
             changed = git(root, "diff-tree", "--root", "-r", "-m", "--no-commit-id", "--name-only",
                           "--diff-filter=d", "-z", commit).decode()
             for path in sorted(set(filter(None, changed.split("\0")))):
@@ -122,6 +186,7 @@ def patterns_only(root, args):
 
 
 def main(args):
+    sys.stdout.reconfigure(errors="backslashreplace")
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").decode().strip())
     terms = private_terms(root)
     if not terms and not patterns_only(root, args):
@@ -129,7 +194,7 @@ def main(args):
               "Put the Continuum folder beside this one and fill in private_terms.txt.")
         return 1
     if args[:1] == ["--message"]:
-        found = problems_in("commit message", decode(Path(args[1]).read_bytes()), terms)
+        found = problems_in_bytes("commit message", Path(args[1]).read_bytes(), terms)
     elif args[:1] == ["--push"]:
         updates = [(line.split()[1], line.split()[2], line.split()[3]) for line in sys.stdin if line.strip()]
         found = push_problems(root, updates, terms)
